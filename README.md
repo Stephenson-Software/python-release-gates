@@ -228,6 +228,11 @@ functions, with every clock the readers take pinned. Any write changes a SQLite 
 bytes, so `append` copies one device's directory and records a run in the copy through the
 candidate's writer path. That write runs the candidate's migrations on the baseline's file,
 and the scenario fails unless every earlier run still reads the same afterwards.
+A run is reported with every field gardener v0.5.0's `Run` had, null or not, and a field
+added since only when it holds a value, so a column a newer release adds with no value for
+older runs (such as `provider` or a token count) is not taken for a changed save. An added field
+that reads back with a value for an old run, and any changed or missing earlier field, still
+fails. Per-day totals, like the other aggregates, are compared on the fields the baseline had.
 
 [`scenarios/usd_recorder_recordings.py`](scenarios/usd_recorder_recordings.py) covers
 usd-recorder's recordings. The baseline writes them through the library's public API:

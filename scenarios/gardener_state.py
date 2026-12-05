@@ -28,6 +28,12 @@ per-repo and per-day aggregates, the latest session, the outbox, and the hub sto
 device lists, device summaries, live states and digest. Every clock the readers take is
 pinned to a fixed `now`. Aggregates are reported field by field for the fields the
 baseline already had, so a field a newer release adds is not mistaken for a changed save.
+A run reports every field the baseline already had (`RUN_FIELDS`, null or not), plus any
+field a newer release added only when it holds a value: a column added with no value for
+the runs written before it (provider routing's `provider` and `escalated_from`, token
+accounting's counts) reads as nothing there, which is what an old run means, while an
+added field that reads back with a value for an old run, or any changed or missing
+`RUN_FIELDS` value, still differs from the baseline's view.
 
 `append` cannot write into the baseline's store: any write changes the bytes of a SQLite
 file, and the gate holds every baseline file byte-identical. It copies the `desk`
@@ -105,6 +111,9 @@ HEARTBEAT = {
     "slots": [{"repo": "Org/gamma", "phase": "running", "started_at": "2026-09-02T01:35:00+00:00",
                "idle_seconds": 12, "stalled": False, "rate_limit_seen": True}],
 }
+RUN_FIELDS = ("repo", "mode", "outcome", "timestamp", "gap_summary", "exit_code", "duration_ms",
+              "cost_usd", "claude_session_id", "id", "run_uuid", "device")
+DAY_FIELDS = ("day", "runs", "errors", "cost_usd", "duration_ms")
 REPO_STATS_FIELDS = ("repo", "runs", "successes", "errors", "first_run", "last_run", "last_success",
                      "last_outcome", "cost_usd", "duration_ms")
 SESSION_FIELDS = ("runs", "errors", "cost_usd", "duration_ms", "started_at", "ended_at")
@@ -180,7 +189,9 @@ def write(root):
 
 
 def run_dict(run):
-    return dataclasses.asdict(run)
+    """Every `RUN_FIELDS` value, null or not, and any field added since only when it is not null."""
+    fields = dataclasses.asdict(run)
+    return {k: v for k, v in fields.items() if k in RUN_FIELDS or v is not None}
 
 
 def pick(obj, fields):
@@ -206,7 +217,7 @@ def runs_view(db=None):
         "latest_success": latest,
         "repo_stats": {k: pick(v, REPO_STATS_FIELDS) for k, v in sorted(state.repo_stats(db_path=db).items())},
         "session": {**pick(session, SESSION_FIELDS), "errors_detail": [run_dict(r) for r in session.errors_detail]},
-        "daily": [dataclasses.asdict(d) for d in state.daily_stats(db_path=db, days=30)],
+        "daily": [pick(d, DAY_FIELDS) for d in state.daily_stats(db_path=db, days=30)],
         "count": state.count_runs(db_path=db),
         "pending_push": list(state.pending_push_summary(db_path=db)),
     }
