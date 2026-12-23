@@ -353,6 +353,12 @@ def play_explorer(root, name):
         for kind in ("OakWood", "JungleWood", "Stone", "Grass", "Leaves", "Apple"):
             w.gather(kind, 3)
         w.save()
+    # which trees grow where is the version's own world generation: what none of the rooms had is given
+    carried = {type(slot.getContents()[0]).__name__
+               for slot in w.player.getInventory().getInventorySlots() if not slot.isEmpty()}
+    for kind in ("OakWood", "Stone", "Apple"):
+        if kind not in carried:
+            w.give(kind, 3)
     w.give("WoodFloor", 3)
     w.give("Torch", 1)
     w.give("Chest", 1)
